@@ -16,12 +16,21 @@ from noteagator.print_utils import (
 
 @click.command(name="search")
 @click.argument("search_term")
-def search(search_term):
+@click.option(
+    "-c",
+    "--from-cwd",
+    is_flag=True,
+    help="Search from the current working directory instead of the notebook base.",
+)
+def search(search_term, from_cwd):
     """
     Search notes for a term
     """
     cfg = Config()
-    s = search_files(cfg.notebook_base_dir, search_term)
+    if from_cwd:
+        s = search_files(cfg.notebook_cwd, search_term)
+    else:
+        s = search_files(cfg.notebook_base_dir, search_term)
     if s:
         cfg.display_index = s
 
