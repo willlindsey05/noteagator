@@ -10,7 +10,7 @@ where = ["src"]
 
 [project]
 name = "noteagator"
-version = "0.1.1"
+version = "0.1.2"
 description = "Notebook Navigator a keyboard first note tool"
 readme = "README.md"
 requires-python = ">=3.10"
