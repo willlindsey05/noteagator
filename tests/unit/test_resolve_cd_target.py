@@ -19,10 +19,13 @@ def test_entry_path_file_returns_parent(tmp_path: Path):
 
 
 def test_dotdot_moves_up_when_not_at_base(tmp_path: Path):
-    base = (tmp_path / "root").as_posix()
-    cwd = (tmp_path / "root" / "x" / "y").as_posix()
-    expected = (tmp_path / "root" / "x").as_posix()
-    assert resolve_cd_target("..", None, None, cwd, base) == expected
+    base = tmp_path / "root"
+    cwd = tmp_path / "root" / "x" / "y"
+    expected = tmp_path / "root" / "x"
+
+    got = resolve_cd_target("..", None, None, str(cwd), str(base))
+
+    assert Path(got) == expected
 
 
 def test_dotdot_stays_when_at_base(tmp_path: Path):
