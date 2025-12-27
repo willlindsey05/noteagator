@@ -109,18 +109,6 @@ def test_print_directory_structure_structure_indices_are_sequential(tmp_path):
         assert os.path.isabs(v["absolute_path"])
 
 
-def make_file(p: pathlib.Path, text: str = "dummy"):
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, encoding="utf-8")
-    return p
-
-
-@pytest.fixture(autouse=True)
-def stub_return_description(monkeypatch):
-    monkeypatch.setattr(fsutils, "return_description", lambda path: " - desc")
-    yield
-
-
 def test_search_files_finds_term_in_file(tmp_path, capsys):
     make_file(tmp_path / "a.md", "hello world\n")
     make_file(tmp_path / "b.md", "no match here\n")
