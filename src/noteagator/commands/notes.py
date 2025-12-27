@@ -22,15 +22,36 @@ from noteagator.print_utils import (
     is_flag=True,
     help="Search from the current working directory instead of the notebook base.",
 )
-def search(search_term, from_cwd):
+@click.option(
+    "-t",
+    "--tag",
+    "tags_all",
+    multiple=True,
+    help="Require notes to have ALL of these tags. May be repeated.",
+)
+@click.option(
+    "-T",
+    "--tag-any",
+    "tags_any",
+    multiple=True,
+    help="Match notes that have ANY of these tags. May be repeated.",
+)
+def search(search_term, from_cwd, tags_all, tags_any):
     """
-    Search notes for a term
+    Search notes for a term, optionally filtered by tags.
     """
     cfg = Config()
-    if from_cwd:
-        s = search_files(cfg.notebook_cwd, search_term)
-    else:
-        s = search_files(cfg.notebook_base_dir, search_term)
+    base_dir = cfg.notebook_cwd if from_cwd else cfg.notebook_base_dir
+
+    tags_all = tuple(t.strip().lower() for t in tags_all if t.strip())
+    tags_any = tuple(t.strip().lower() for t in tags_any if t.strip())
+
+    s = search_files(
+        base_dir,
+        search_term,
+        tags_all=tags_all,
+        tags_any=tags_any,
+    )
     if s:
         cfg.display_index = s
 

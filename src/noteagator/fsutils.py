@@ -2,7 +2,7 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from .note import Note
 from .print_utils import add_colors
@@ -100,19 +100,40 @@ def resolve_cd_target(
     return cwd
 
 
-def search_files(path: str, search_term: str, exclude_dirs=None) -> dict[str, Any]:
+def search_files(
+    path: str,
+    search_term: str,
+    exclude_dirs=None,
+    *,
+    tags_all: Iterable[str] = (),
+    tags_any: Iterable[str] = (),
+) -> dict[str, Any]:
     exclude_dirs = set(exclude_dirs or {".git"})
     search_term_lower = search_term.lower()
+
+    tags_all_set = {t.strip().lower() for t in tags_all if str(t).strip()}
+    tags_any_set = {t.strip().lower() for t in tags_any if str(t).strip()}
+    tag_filtering = bool(tags_all_set or tags_any_set)
+
     index = 1
-    display_index = {}
+    display_index: dict[int, Any] = {}
 
     for root, dirs, files in os.walk(path, topdown=True):
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
+
         for file in files:
             if file == ".git":
                 continue
 
             file_path = os.path.join(root, file)
+            if tag_filtering:
+                note_tags = _extract_tags_fast(file_path)
+
+                if tags_all_set and not tags_all_set.issubset(note_tags):
+                    continue
+                if tags_any_set and not (note_tags & tags_any_set):
+                    continue
+
             try:
                 with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                     for line in f:
@@ -152,3 +173,66 @@ def verify_path(path: str) -> str:
         sys.exit(f"'{p}' does not exist or is not a directory.")
     else:
         return str(p)
+
+
+def _extract_tags_fast(file_path: str, *, max_bytes: int = 16_384) -> set[str]:
+    try:
+        with open(file_path, "rb") as f:
+            head = f.read(max_bytes)
+    except Exception:
+        return set()
+
+    text = head.decode("utf-8", errors="ignore")
+
+    if not text.startswith("---"):
+        return set()
+
+    end_idx = text.find("\n---", 3)
+    if end_idx == -1:
+        end_idx = text.find("\r\n---", 3)
+        if end_idx == -1:
+            return set()
+
+    fm = text[:end_idx].splitlines()
+
+    tags: set[str] = set()
+    in_tags_block = False
+
+    for raw_line in fm[1:]:
+        line = raw_line.strip()
+
+        if not line or line.startswith("#"):
+            continue
+
+        lower = line.lower()
+
+        if lower.startswith("tags:"):
+            in_tags_block = True
+            after = line.split(":", 1)[1].strip()
+
+            if after.startswith("[") and after.endswith("]"):
+                inner = after[1:-1].strip()
+                if inner:
+                    for item in inner.split(","):
+                        t = item.strip().strip('"').strip("'").lower()
+                        if t:
+                            tags.add(t)
+                in_tags_block = False
+            elif after:
+                t = after.strip().strip('"').strip("'").lower()
+                if t:
+                    tags.add(t)
+                in_tags_block = False
+            continue
+
+        if in_tags_block:
+            if ":" in line and not line.startswith("-"):
+                in_tags_block = False
+                continue
+
+            if line.startswith("-"):
+                item = line[1:].strip().strip('"').strip("'").lower()
+                if item:
+                    tags.add(item)
+
+    return tags
